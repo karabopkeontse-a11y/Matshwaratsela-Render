@@ -1,0 +1,131 @@
+name: Blender render pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      render_preview:
+        description: "Render the six-second preview on a GitHub-hosted Linux CPU runner"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blender-render-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BLENDER_VERSION: "4.5.17"
+  BLENDER_BASE_URL: "https://download.blender.org/release/Blender4.5"
+
+jobs:
+  build-scene:
+    name: Validate and build Blender scene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run source checks
+        run: python3 -m unittest discover -s blender/tests -v
+
+      - name: Install headless rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-6 libxxf86vm1 libxrender1 libxi6 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1 libwayland-client0 libdecor-0-0 libgl1-mesa-dri libegl1-mesa xvfb
+
+      - name: Download and verify pinned Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          curl --fail --location --retry 3 "${BLENDER_BASE_URL}/${archive}" --output "/tmp/${archive}"
+          curl --fail --location "${BLENDER_BASE_URL}/blender-${BLENDER_VERSION}.sha256" --output /tmp/blender.sha256
+          expected="$(grep "${archive}" /tmp/blender.sha256 | awk '{print $1}' | head -n 1)"
+          test -n "${expected}"
+          echo "${expected}  /tmp/${archive}" | sha256sum --check -
+          mkdir -p "${RUNNER_TEMP}/blender"
+          tar -xf "/tmp/${archive}" --strip-components=1 -C "${RUNNER_TEMP}/blender"
+          "${RUNNER_TEMP}/blender/blender" --version | head -n 1
+
+      - name: Build and save the .blend scene
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/render-build"
+          "${RUNNER_TEMP}/blender/blender" --background \
+            --python blender/build_blockout.py -- \
+            --output-dir "${RUNNER_TEMP}/render-build"
+          test -s "${RUNNER_TEMP}/render-build/mmutla_le_tau_blockout.blend"
+          printf 'Blender %s\nCommit %s\n' "${BLENDER_VERSION}" "${GITHUB_SHA}" > "${RUNNER_TEMP}/render-build/build-info.txt"
+
+      - name: Upload native scene artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-native-scene
+          path: ${{ runner.temp }}/render-build/
+          if-no-files-found: error
+          retention-days: 14
+
+  render-preview:
+    name: Render preview on GitHub-hosted CPU
+    needs: build-scene
+    if: ${{ inputs.render_preview }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download native scene artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: blender-native-scene
+          path: ${{ runner.temp }}/render-build
+
+      - name: Install headless rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-6 libxxf86vm1 libxrender1 libxi6 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1 libwayland-client0 libdecor-0-0 libgl1-mesa-dri libegl1-mesa xvfb
+
+      - name: Download and verify pinned Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          curl --fail --location --retry 3 "${BLENDER_BASE_URL}/${archive}" --output "/tmp/${archive}"
+          curl --fail --location "${BLENDER_BASE_URL}/blender-${BLENDER_VERSION}.sha256" --output /tmp/blender.sha256
+          expected="$(grep "${archive}" /tmp/blender.sha256 | awk '{print $1}' | head -n 1)"
+          test -n "${expected}"
+          echo "${expected}  /tmp/${archive}" | sha256sum --check -
+          mkdir -p "${RUNNER_TEMP}/blender"
+          tar -xf "/tmp/${archive}" --strip-components=1 -C "${RUNNER_TEMP}/blender"
+          "${RUNNER_TEMP}/blender/blender" --version | head -n 1
+
+      - name: Render six-second H.264 preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          scene="${RUNNER_TEMP}/render-build/mmutla_le_tau_blockout.blend"
+          output_prefix="${RUNNER_TEMP}/blockout_preview"
+          test -s "${scene}"
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless \
+            "${RUNNER_TEMP}/blender/blender" --background "${scene}" \
+            --python-expr "import bpy, os; s=bpy.context.scene; s.render.image_settings.file_format='FFMPEG'; s.render.ffmpeg.format='MPEG4'; s.render.ffmpeg.codec='H264'; s.render.ffmpeg.constant_rate_factor='MEDIUM'; s.render.filepath=os.environ['OUTPUT_PREFIX']" \
+            --render-anim
+          test -s "${output_prefix}.mp4"
+          test "$(stat -c%s "${output_prefix}.mp4")" -gt 1024
+        env:
+          OUTPUT_PREFIX: ${{ runner.temp }}/blockout_preview
+
+      - name: Upload rendered preview and native scene
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-render-preview
+          path: |
+            ${{ runner.temp }}/blockout_preview.mp4
+            ${{ runner.temp }}/render-build/mmutla_le_tau_blockout.blend
+            ${{ runner.temp }}/render-build/build-info.txt
+          if-no-files-found: error
+          retention-days: 14
