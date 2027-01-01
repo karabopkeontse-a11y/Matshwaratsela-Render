@@ -37,7 +37,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p blender/tests
-          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}"
+          source_ref="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            source_ref="${{ github.event.pull_request.head.ref }}"
+          fi
+          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${source_ref}"
           curl --fail --location --retry 3 "${base}/blender/tests/test_blockout_source.py" -o blender/tests/test_blockout_source.py
           curl --fail --location --retry 3 "${base}/blender/build_blockout.py" -o blender/build_blockout.py
           test -s blender/tests/test_blockout_source.py
