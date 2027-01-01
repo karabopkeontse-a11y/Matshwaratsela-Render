@@ -279,11 +279,11 @@ def build_environment(mats):
             (x, -0.88, 2.82), (x, 2.38, 2.82), 0.045, mats["wood"], 8
         )
     # Ladder leaning up to roof edge.
-    cylinder_between("Ladder_Rail_L", (3.15, -0.95, 0.02), (2.75, -0.45, 2.62), 0.075, mats["wood"])
-    cylinder_between("Ladder_Rail_R", (3.85, -0.95, 0.02), (3.45, -0.45, 2.62), 0.075, mats["wood"])
+    cylinder_between("Ladder_Rail_L", (3.15, -0.95, 0.02), (2.75, -0.45, 2.95), 0.075, mats["wood"])
+    cylinder_between("Ladder_Rail_R", (3.85, -0.95, 0.02), (3.45, -0.45, 2.95), 0.075, mats["wood"])
     for i in range(7):
         t = (i + 1) / 8
-        z = 0.12 + t * 2.35
+        z = 0.12 + t * 2.65
         y = -0.95 + t * 0.50
         x = 3.50 - t * 0.40
         cylinder_between(f"Ladder_Rung_{i+1}", (x - 0.35, y, z), (x + 0.35, y, z), 0.045, mats["wood"])
