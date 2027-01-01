@@ -194,10 +194,12 @@ def make_hare(origin, mats):
     set_constant_interpolation(smile, "hide_render")
 
     # A small throat/neck proxy compresses and releases for the nervous swallow.
-    throat = uv_sphere("Mmutla_Nervous_Swallow_Control",
-        "Tau_Foreleg_L_Segment_01",
-        "Tau_Hindleg_R_Paw",
-        "Mmutla_Arm_L_Segment_01", (x, y - 0.32, z + 0.92), (0.19, 0.11, 0.18), mats["hare"])
+    throat = uv_sphere(
+        "Mmutla_Nervous_Swallow_Control",
+        (x, y - 0.32, z + 0.92),
+        (0.19, 0.11, 0.18),
+        mats["hare"],
+    )
     base_scale = (0.19, 0.11, 0.18)
     for frame, factor in ((88, (1.0, 1.0, 1.0)), (91, (0.96, 0.96, 0.78)), (94, (1.02, 1.0, 1.08)), (98, (1.0, 1.0, 1.0))):
         throat.scale = tuple(base * multiplier for base, multiplier in zip(base_scale, factor))
