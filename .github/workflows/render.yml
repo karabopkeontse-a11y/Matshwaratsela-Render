@@ -1,6 +1,9 @@
 name: Blender render pipeline
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       render_preview:
