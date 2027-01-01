@@ -67,6 +67,22 @@ class BlockoutSourceTests(unittest.TestCase):
         self.assertIn("(91,", self.source)
         self.assertIn("(94,", self.source)
 
+    def test_uv_sphere_calls_use_the_declared_argument_shape(self):
+        calls = [
+            node
+            for node in ast.walk(self.tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "uv_sphere"
+        ]
+        self.assertGreater(len(calls), 0)
+        for call in calls:
+            with self.subTest(line=call.lineno):
+                self.assertGreaterEqual(len(call.args), 4)
+                self.assertLessEqual(len(call.args), 5)
+                self.assertFalse(call.keywords)
+
+
     def test_preview_render_is_opt_in(self):
         self.assertIn('parser.add_argument("--render", action="store_true")', self.source)
         self.assertIn("if args.render:", self.source)
