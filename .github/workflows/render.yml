@@ -59,7 +59,7 @@ jobs:
             --python blender/build_blockout.py -- \
             --output-dir "${RUNNER_TEMP}/render-build"
           test -s "${RUNNER_TEMP}/render-build/mmutla_le_tau_blockout.blend"
-          printf 'Blender %s\\nCommit %s\\n' "${BLENDER_VERSION}" "${GITHUB_SHA}" > "${RUNNER_TEMP}/render-build/build-info.txt"
+          printf 'Blender %s\nCommit %s\n' "${BLENDER_VERSION}" "${GITHUB_SHA}" > "${RUNNER_TEMP}/render-build/build-info.txt"
 
       - name: Upload native scene artifact
         uses: actions/upload-artifact@v4
