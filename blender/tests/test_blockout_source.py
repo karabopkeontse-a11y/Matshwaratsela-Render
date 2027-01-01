@@ -41,10 +41,15 @@ class BlockoutSourceTests(unittest.TestCase):
         for marker in (
             "Mmutla_PROXY_Body",
             "Tau_PROXY_Body",
-            "Roof_Deck_PROXY",
+            "Roof_Ridge_Beam",
+            "Roof_Thatch_Slope_Near",
+            "Roof_Thatch_Slope_Far",
             "Ladder_Rail_L",
             "Cooking_Pot_PROXY",
             "Tail_Anchor_Timber_PROXY",
+            "Tau_Foreleg_L_Segment_01",
+            "Tau_Hindleg_R_Paw",
+            "Mmutla_Arm_L_Segment_01",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.source)
