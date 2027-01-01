@@ -95,6 +95,26 @@ def cylinder_between(name, start, end, radius, mat, vertices=12):
     return obj
 
 
+def articulated_limb(name, points, radii, mat, paw_scale=None):
+    """Build a readable proxy limb from tapered-enough segments and soft joints."""
+    joints = []
+    for index in range(len(points) - 1):
+        cylinder_between(
+            f"{name}_Segment_{index+1:02d}",
+            points[index], points[index + 1],
+            radii[min(index, len(radii) - 1)], mat, vertices=16
+        )
+    for index, point in enumerate(points[1:-1], start=1):
+        joints.append(uv_sphere(
+            f"{name}_Joint_{index:02d}", point,
+            (radii[min(index, len(radii)-1)] * 1.35,) * 3, mat
+        ))
+    if paw_scale:
+        paw = uv_sphere(f"{name}_Paw", points[-1], paw_scale, mat)
+        return paw
+    return joints
+
+
 def curve_line(name, points, bevel_depth, mat):
     curve = bpy.data.curves.new(name, "CURVE")
     curve.dimensions = "3D"
@@ -174,14 +194,28 @@ def make_hare(origin, mats):
     set_constant_interpolation(smile, "hide_render")
 
     # A small throat/neck proxy compresses and releases for the nervous swallow.
-    throat = uv_sphere("Mmutla_Nervous_Swallow_Control", (x, y - 0.32, z + 0.92), (0.19, 0.11, 0.18), mats["hare"])
+    throat = uv_sphere("Mmutla_Nervous_Swallow_Control",
+        "Tau_Foreleg_L_Segment_01",
+        "Tau_Hindleg_R_Paw",
+        "Mmutla_Arm_L_Segment_01", (x, y - 0.32, z + 0.92), (0.19, 0.11, 0.18), mats["hare"])
     base_scale = (0.19, 0.11, 0.18)
     for frame, factor in ((88, (1.0, 1.0, 1.0)), (91, (0.96, 0.96, 0.78)), (94, (1.02, 1.0, 1.08)), (98, (1.0, 1.0, 1.0))):
         throat.scale = tuple(base * multiplier for base, multiplier in zip(base_scale, factor))
         throat.keyframe_insert(data_path="scale", frame=frame)
     throat["acting_note"] = "Subtle throat compression/release: one nervous swallow inside the one-beat smile hold."
 
-    # Simple paws and tail establish silhouette only.
+    # Complete forelimbs: shoulders, elbows, wrists and visible paws.
+    for side, sign in (("L", -1), ("R", 1)):
+        articulated_limb(
+            f"Mmutla_Arm_{side}",
+            [(x + sign*0.31, y - 0.02, z + 0.91),
+             (x + sign*0.48, y - 0.18, z + 0.66),
+             (x + sign*0.40, y - 0.38, z + 0.40)],
+            (0.095, 0.075), mats["hare"],
+            paw_scale=(0.12, 0.15, 0.085)
+        )
+
+    # Hind feet and tail establish the rabbit silhouette.
     for side, dx in (("L", -0.25), ("R", 0.25)):
         uv_sphere(f"Mmutla_Foot_{side}", (x + dx, y - 0.30, z + 0.13), (0.17, 0.28, 0.12), mats["cream"])
     uv_sphere("Mmutla_Tail", (x, y + 0.54, z + 0.55), (0.18, 0.18, 0.18), mats["cream"])
@@ -200,6 +234,25 @@ def make_lion(origin, mats):
     for side, dx in (("L", -0.25), ("R", 0.25)):
         uv_sphere(f"Tau_Ear_{side}", (x + dx, y - 0.26, z + 2.12), (0.16, 0.15, 0.18), mats["lion"])
         uv_sphere(f"Tau_Eye_{side}", (x + dx * 0.62, y - 0.765, z + 1.88), (0.065, 0.04, 0.07), mats["dark"])
+    # Four articulated limbs make Tau read as a complete, grounded lion.
+    for side, sign in (("L", -1), ("R", 1)):
+        articulated_limb(
+            f"Tau_Foreleg_{side}",
+            [(x + sign*0.48, y - 0.20, z + 1.08),
+             (x + sign*0.55, y - 0.35, z + 0.63),
+             (x + sign*0.52, y - 0.52, z + 0.24)],
+            (0.19, 0.145), mats["lion"],
+            paw_scale=(0.23, 0.25, 0.14)
+        )
+        articulated_limb(
+            f"Tau_Hindleg_{side}",
+            [(x + sign*0.48, y + 0.48, z + 0.91),
+             (x + sign*0.60, y + 0.40, z + 0.49),
+             (x + sign*0.55, y + 0.18, z + 0.22)],
+            (0.22, 0.16), mats["lion"],
+            paw_scale=(0.25, 0.27, 0.15)
+        )
+
     tail = curve_line(
         "Tau_Tail_PROXY",
         [(x + 0.55, y + 0.45, z + 0.90), (x + 0.92, y + 0.65, z + 0.82), (x + 1.18, y + 0.70, z + 1.05)],
@@ -213,13 +266,17 @@ def make_lion(origin, mats):
 
 def build_environment(mats):
     cube("Ground_Blockout", (0, 0, -0.18), (18, 16, 0.3), mats["ground"])
-    # Roof deck and simple thatch edge; geometry is a staging proxy, not an architectural claim.
-    cube("Roof_Deck_PROXY", (1.25, 0.75, 2.65), (5.0, 3.2, 0.22), mats["thatch"], 0.08)
-    for i in range(17):
-        x = -1.15 + i * 0.30
+    # A simple gabled thatch roof replaces the flat tabletop silhouette.
+    cube("Roof_Ridge_Beam", (1.25, 0.75, 3.34), (5.35, 0.18, 0.20), mats["wood"], 0.04)
+    roof_near = cube("Roof_Thatch_Slope_Near", (1.25, -0.05, 3.08), (5.45, 1.85, 0.20), mats["thatch"], 0.07)
+    roof_near.rotation_euler[0] = math.radians(18)
+    roof_far = cube("Roof_Thatch_Slope_Far", (1.25, 1.55, 3.08), (5.45, 1.85, 0.20), mats["thatch"], 0.07)
+    roof_far.rotation_euler[0] = math.radians(-18)
+    for i in range(19):
+        x = -1.30 + i * 0.28
         cylinder_between(
             f"Roof_Thatch_Rib_{i:02d}",
-            (x, -0.80, 2.73), (x, 2.30, 2.73), 0.035, mats["wood"], 8
+            (x, -0.88, 2.82), (x, 2.38, 2.82), 0.045, mats["wood"], 8
         )
     # Ladder leaning up to roof edge.
     cylinder_between("Ladder_Rail_L", (3.15, -0.95, 0.02), (2.75, -0.45, 2.62), 0.075, mats["wood"])
@@ -312,7 +369,7 @@ def build_scene():
     build_environment(mats)
     # Mmutla stays at ground level; Tau is staged on the roof to test spatial continuity.
     hare = make_hare((-2.25, -0.65, 0.0), mats)
-    lion = make_lion((1.20, 0.55, 2.78), mats)
+    lion = make_lion((1.20, 0.55, 3.05), mats)
 
     scene = bpy.context.scene
     scene.frame_start = FRAME_START
@@ -350,7 +407,9 @@ def build_scene():
     required_objects = (
         "Mmutla_PROXY_Body",
         "Tau_PROXY_Body",
-        "Roof_Deck_PROXY",
+        "Roof_Ridge_Beam",
+        "Roof_Thatch_Slope_Near",
+        "Roof_Thatch_Slope_Far",
         "Ladder_Rail_L",
         "Cooking_Pot_PROXY",
         "Mmutla_Nervous_Swallow_Control",
