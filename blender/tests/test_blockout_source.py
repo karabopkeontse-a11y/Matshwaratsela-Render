@@ -47,9 +47,11 @@ class BlockoutSourceTests(unittest.TestCase):
             "Ladder_Rail_L",
             "Cooking_Pot_PROXY",
             "Tail_Anchor_Timber_PROXY",
-            "Tau_Foreleg_L_Segment_01",
-            "Tau_Hindleg_R_Paw",
-            "Mmutla_Arm_L_Segment_01",
+            'f"{name}_Segment_{index+1:02d}"',
+            'f"{name}_Paw"',
+            'f"Tau_Foreleg_{side}"',
+            'f"Tau_Hindleg_{side}"',
+            'f"Mmutla_Arm_{side}"',
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.source)
