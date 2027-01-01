@@ -26,9 +26,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
+      # This repository uses Git's SHA-256 object format. The hosted runner's
+      # checkout action currently initializes SHA-1 and cannot fetch it.
+      # Download only the two required source files over HTTPS instead.
+      - name: Fetch render source without Git checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p blender/tests
+          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}"
+          curl --fail --location --retry 3 "${base}/blender/tests/test_blockout_source.py" -o blender/tests/test_blockout_source.py
+          curl --fail --location --retry 3 "${base}/blender/build_blockout.py" -o blender/build_blockout.py
+          test -s blender/tests/test_blockout_source.py
+          test -s blender/build_blockout.py
 
       - name: Run source checks
         run: python3 -m unittest discover -s blender/tests -v
@@ -78,10 +88,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-
       - name: Download native scene artifact
         uses: actions/download-artifact@v4
         with:
